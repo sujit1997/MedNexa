@@ -1,0 +1,710 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS (Aligned with @mednexa/shared)
+// ============================================================================
+
+enum PlatformRole {
+  SUPER_ADMIN
+  ORGANIZER_ADMIN
+  EVENT_MANAGER
+  FINANCE_MANAGER
+  REGISTRATION_MANAGER
+  CHECKIN_STAFF
+  DOCTOR
+  SPEAKER
+  REVIEWER
+  SCIENTIFIC_COMMITTEE
+  SPONSOR_ADMIN
+  EXHIBITOR
+  ASSOCIATION_ADMIN
+}
+
+enum OrganizationType {
+  ASSOCIATION
+  HOSPITAL
+  MEDICAL_COLLEGE
+  EVENT_COMPANY
+}
+
+enum OrganizationVerificationStatus {
+  PENDING_SUBMISSION
+  UNDER_REVIEW
+  CORRECTION_REQUESTED
+  VERIFIED
+  REJECTED
+  SUSPENDED
+}
+
+enum ConferenceCategory {
+  NATIONAL
+  INTERNATIONAL
+  STATE
+  WORKSHOP
+  CME
+  SEMINAR
+}
+
+enum ConferenceMode {
+  PHYSICAL
+  VIRTUAL
+  HYBRID
+}
+
+enum ConferenceStatus {
+  DRAFT
+  SUBMITTED
+  CORRECTION_REQUESTED
+  APPROVED
+  PUBLISHED
+  CANCELLED
+  ARCHIVED
+}
+
+enum AttendeeCategory {
+  DOCTOR
+  STUDENT
+  RESIDENT
+  FACULTY
+  OTHER
+}
+
+enum RegistrationStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  WAITLISTED
+  CANCELLED
+  REFUND_REQUESTED
+  REFUNDED
+}
+
+enum TicketStatus {
+  ACTIVE
+  CHECKED_IN
+  CANCELLED
+  REVOKED
+}
+
+enum PaymentOrderStatus {
+  CREATED
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum TransactionType {
+  PAYMENT
+  REFUND
+  ADJUSTMENT
+}
+
+enum RefundStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum CheckinResult {
+  SUCCESS
+  DUPLICATE_SCAN
+  INVALID_TICKET
+  CANCELLED_OR_REFUNDED
+  UNPAID_REGISTRATION
+  WRONG_EVENT
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+  WHATSAPP
+  IN_APP
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+  SKIPPED_OPT_OUT
+}
+
+// ============================================================================
+// IDENTITY & ACCESS CONTROL
+// ============================================================================
+
+model User {
+  id                     String       @id @default(uuid()) @db.Uuid
+  email                  String       @unique
+  mobile                 String       @unique
+  passwordHash           String
+  fullName               String
+  primaryRole            PlatformRole @default(DOCTOR)
+  emailVerified          Boolean      @default(false)
+  mobileVerified         Boolean      @default(false)
+  isActive               Boolean      @default(true)
+  isSuspended            Boolean      @default(false)
+  suspensionReason       String?
+  mfaEnabled             Boolean      @default(false)
+  lastLoginAt            DateTime?
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  profile                UserProfile?
+  sessions               UserSession[]
+  organizationMembers    OrganizationMember[]
+  registrations          Registration[]
+  checkinStaff           CheckinStaffAssignment[]
+  checkinRecords         CheckinRecord[]         @relation("ScannedByStaff")
+  notifications          NotificationLog[]
+  auditLogs              AuditLog[]              @relation("ActorAuditLogs")
+  consentRecords         ConsentRecord[]
+
+  @@index([primaryRole])
+}
+
+model UserProfile {
+  id                          String   @id @default(uuid()) @db.Uuid
+  userId                      String   @unique @db.Uuid
+  designation                 String?
+  institution                 String?
+  specialty                   String?
+  medicalRegistrationNo       String?
+  medicalCouncilName          String?
+  credentialsVerified         Boolean  @default(false)
+  credentialsVerifiedAt       DateTime?
+  city                        String?
+  state                       String?
+  bio                         String?
+  avatarUrl                   String?
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
+
+  user                        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserSession {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  refreshToken String    @unique
+  userAgent    String?
+  ipAddress    String?
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model OtpVerification {
+  id         String   @id @default(uuid()) @db.Uuid
+  target     String
+  channel    String
+  purpose    String
+  codeHash   String
+  attempts   Int      @default(0)
+  expiresAt  DateTime
+  verifiedAt DateTime?
+  createdAt  DateTime @default(now())
+
+  @@index([target, purpose])
+}
+
+// ============================================================================
+// ORGANIZATIONS & VERIFICATION (Workflow A)
+// ============================================================================
+
+model Organization {
+  id                       String                         @id @default(uuid()) @db.Uuid
+  name                     String
+  slug                     String                         @unique
+  type                     OrganizationType
+  verificationStatus       OrganizationVerificationStatus @default(PENDING_SUBMISSION)
+  verificationNotes        String?
+  verifiedAt               DateTime?
+  verifiedByUserId         String?                        @db.Uuid
+  addressLine1             String
+  city                     String
+  state                    String
+  pincode                  String
+  authorizedRepName        String
+  authorizedRepDesignation String
+  authorizedRepEmail       String
+  authorizedRepMobile      String
+  gstin                    String?
+  pan                      String?
+  bankAccountName          String?
+  bankAccountNumberLast4   String?
+  bankIfsc                 String?
+  subscriptionPlan         String                         @default("STARTER")
+  createdAt                DateTime                       @default(now())
+  updatedAt                DateTime                       @updatedAt
+
+  members                  OrganizationMember[]
+  documents                OrganizationDocument[]
+  verificationLogs         OrganizationVerificationLog[]
+  conferences              Conference[]
+  registrations            Registration[]
+  paymentOrders            PaymentOrder[]
+  invoices                 Invoice[]
+
+  @@index([verificationStatus])
+  @@index([city, state])
+}
+
+model OrganizationMember {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  userId         String       @db.Uuid
+  role           PlatformRole @default(EVENT_MANAGER)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+}
+
+model OrganizationDocument {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  docType        String
+  fileName       String
+  fileUrl        String
+  uploadedAt     DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+model OrganizationVerificationLog {
+  id             String                         @id @default(uuid()) @db.Uuid
+  organizationId String                         @db.Uuid
+  fromStatus     OrganizationVerificationStatus
+  toStatus       OrganizationVerificationStatus
+  reason         String?
+  reviewedById   String                         @db.Uuid
+  createdAt      DateTime                       @default(now())
+
+  organization   Organization                   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+// ============================================================================
+// CONFERENCES, AGENDA, SPEAKERS & TICKETING
+// ============================================================================
+
+model Conference {
+  id                        String             @id @default(uuid()) @db.Uuid
+  organizationId            String             @db.Uuid
+  title                     String
+  slug                      String             @unique
+  shortDescription          String
+  description               String
+  specialty                 String
+  category                  ConferenceCategory
+  mode                      ConferenceMode
+  status                    ConferenceStatus   @default(DRAFT)
+  approvalNotes             String?
+  approvedAt                DateTime?
+  publishedAt               DateTime?
+  city                      String
+  state                     String
+  venueName                 String?
+  venueAddress              String?
+  mapUrl                    String?
+  coverImageUrl             String?
+  timezone                  String             @default("Asia/Kolkata")
+  startsAt                  DateTime
+  endsAt                    DateTime
+  registrationOpensAt       DateTime
+  registrationClosesAt      DateTime
+  refundPolicyText          String
+  cancellationDeadlineHours Int                @default(72)
+  cmeAuthorized             Boolean            @default(false)
+  cmeAccreditationNote      String?
+  seoTitle                  String?
+  seoDescription            String?
+  isFeatured                Boolean            @default(false)
+  createdAt                 DateTime           @default(now())
+  updatedAt                 DateTime           @updatedAt
+
+  organization              Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agendaItems               ConferenceAgendaItem[]
+  speakers                  ConferenceSpeaker[]
+  ticketCategories          TicketCategory[]
+  coupons                   Coupon[]
+  registrations             Registration[]
+  waitlistEntries           WaitlistEntry[]
+  checkinStaff              CheckinStaffAssignment[]
+  checkinRecords            CheckinRecord[]
+
+  @@index([organizationId])
+  @@index([status, specialty, city])
+  @@index([startsAt])
+}
+
+model ConferenceAgendaItem {
+  id           String     @id @default(uuid()) @db.Uuid
+  conferenceId String     @db.Uuid
+  dayNumber    Int        @default(1)
+  title        String
+  description  String?
+  trackName    String?
+  hallName     String?
+  speakerNames String?
+  startsAt     DateTime
+  endsAt       DateTime
+
+  conference   Conference @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+
+  @@index([conferenceId, dayNumber])
+}
+
+model ConferenceSpeaker {
+  id           String     @id @default(uuid()) @db.Uuid
+  conferenceId String     @db.Uuid
+  fullName     String
+  designation  String
+  institution  String
+  specialty    String?
+  bio          String?
+  photoUrl     String?
+  displayOrder Int        @default(0)
+
+  conference   Conference @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+
+  @@index([conferenceId])
+}
+
+model TicketCategory {
+  id                    String           @id @default(uuid()) @db.Uuid
+  conferenceId          String           @db.Uuid
+  name                  String
+  attendeeCategory      AttendeeCategory
+  description           String?
+  priceInPaise          Int
+  earlyBirdPriceInPaise Int?
+  earlyBirdEndsAt       DateTime?
+  memberPriceInPaise    Int?
+  gstRatePercent        Float            @default(18)
+  seatLimit             Int
+  seatsReserved         Int              @default(0)
+  isWorkshopAddon       Boolean          @default(false)
+  isComplimentary       Boolean          @default(false)
+  isActive              Boolean          @default(true)
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  conference            Conference       @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  registrations         Registration[]
+  waitlistEntries       WaitlistEntry[]
+
+  @@index([conferenceId])
+}
+
+model Coupon {
+  id                  String     @id @default(uuid()) @db.Uuid
+  conferenceId        String     @db.Uuid
+  code                String
+  discountPercent     Float?
+  discountFlatInPaise Int?
+  maxUses             Int        @default(100)
+  usedCount           Int        @default(0)
+  validFrom           DateTime
+  validUntil          DateTime
+  isActive            Boolean    @default(true)
+
+  conference          Conference @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+
+  @@unique([conferenceId, code])
+}
+
+// ============================================================================
+// REGISTRATIONS, ATTENDEES & QR TICKETS (Workflow B)
+// ============================================================================
+
+model Registration {
+  id                       String             @id @default(uuid()) @db.Uuid
+  registrationNumber       String             @unique
+  organizationId           String             @db.Uuid
+  conferenceId             String             @db.Uuid
+  ticketCategoryId         String             @db.Uuid
+  userId                   String             @db.Uuid
+  status                   RegistrationStatus @default(PENDING_PAYMENT)
+  quantity                 Int                @default(1)
+  couponCode               String?
+  baseAmountInPaise        Int
+  discountInPaise          Int                @default(0)
+  taxableAmountInPaise     Int
+  gstAmountInPaise         Int
+  totalPayableInPaise      Int
+  platformFeeInPaise       Int                @default(0)
+  gatewayFeeInPaise        Int                @default(0)
+  organizerNetShareInPaise Int                @default(0)
+  confirmedAt              DateTime?
+  cancelledAt              DateTime?
+  cancellationReason       String?
+  createdAt                DateTime           @default(now())
+  updatedAt                DateTime           @updatedAt
+
+  organization             Organization             @relation(fields: [organizationId], references: [id])
+  conference               Conference               @relation(fields: [conferenceId], references: [id])
+  ticketCategory           TicketCategory           @relation(fields: [ticketCategoryId], references: [id])
+  user                     User                     @relation(fields: [userId], references: [id])
+  attendees                RegistrationAttendee[]
+  tickets                  Ticket[]
+  paymentOrders            PaymentOrder[]
+  refundRequests           RefundRequest[]
+  invoice                  Invoice?
+
+  @@index([organizationId, conferenceId])
+  @@index([userId])
+  @@index([status])
+}
+
+model RegistrationAttendee {
+  id                    String           @id @default(uuid()) @db.Uuid
+  registrationId        String           @db.Uuid
+  fullName              String
+  email                 String
+  mobile                String
+  category              AttendeeCategory
+  institution           String?
+  medicalRegistrationNo String?
+  specialty             String?
+
+  registration          Registration     @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  ticket                Ticket?
+
+  @@index([registrationId])
+}
+
+model Ticket {
+  id             String       @id @default(uuid()) @db.Uuid
+  ticketNumber   String       @unique
+  registrationId String       @db.Uuid
+  attendeeId     String       @unique @db.Uuid
+  conferenceId   String       @db.Uuid
+  qrToken        String       @unique
+  status         TicketStatus @default(ACTIVE)
+  issuedAt       DateTime     @default(now())
+  revokedAt      DateTime?
+
+  registration   Registration         @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  attendee       RegistrationAttendee @relation(fields: [attendeeId], references: [id], onDelete: Cascade)
+  checkinRecords CheckinRecord[]
+
+  @@index([conferenceId, status])
+}
+
+model WaitlistEntry {
+  id               String         @id @default(uuid()) @db.Uuid
+  conferenceId     String         @db.Uuid
+  ticketCategoryId String         @db.Uuid
+  userId           String         @db.Uuid
+  email            String
+  mobile           String
+  fullName         String
+  status           String         @default("WAITING")
+  createdAt        DateTime       @default(now())
+
+  conference       Conference     @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  ticketCategory   TicketCategory @relation(fields: [ticketCategoryId], references: [id], onDelete: Cascade)
+
+  @@index([conferenceId, ticketCategoryId])
+}
+
+// ============================================================================
+// IMMUTABLE PAYMENTS, WEBHOOKS, INVOICES & REFUNDS (Workflow B & F)
+// ============================================================================
+
+model PaymentOrder {
+  id                String             @id @default(uuid()) @db.Uuid
+  organizationId    String             @db.Uuid
+  registrationId    String             @db.Uuid
+  provider          String             @default("MOCK_RAZORPAY")
+  providerOrderId   String             @unique
+  providerPaymentId String?
+  amountInPaise     Int
+  currency          String             @default("INR")
+  status            PaymentOrderStatus @default(CREATED)
+  failureReason     String?
+  paidAt            DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  organization      Organization       @relation(fields: [organizationId], references: [id])
+  registration      Registration       @relation(fields: [registrationId], references: [id])
+  transactions      Transaction[]
+
+  @@index([organizationId])
+  @@index([registrationId])
+}
+
+model Transaction {
+  id             String          @id @default(uuid()) @db.Uuid
+  paymentOrderId String          @db.Uuid
+  type           TransactionType
+  amountInPaise  Int
+  currency       String          @default("INR")
+  providerRef    String?
+  metadata       Json?
+  createdAt      DateTime        @default(now())
+
+  paymentOrder   PaymentOrder    @relation(fields: [paymentOrderId], references: [id])
+
+  @@index([paymentOrderId])
+}
+
+model WebhookEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  provider    String
+  eventId     String
+  eventType   String
+  payload     Json
+  processedAt DateTime @default(now())
+
+  @@unique([provider, eventId])
+}
+
+model RefundRequest {
+  id                String       @id @default(uuid()) @db.Uuid
+  registrationId    String       @db.Uuid
+  requestedByUserId String       @db.Uuid
+  reason            String
+  requestedAmount   Int
+  approvedAmount    Int?
+  status            RefundStatus @default(REQUESTED)
+  reviewedByUserId  String?      @db.Uuid
+  reviewNotes       String?
+  providerRefundId  String?
+  processedAt       DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  registration      Registration @relation(fields: [registrationId], references: [id])
+
+  @@index([registrationId, status])
+}
+
+model Invoice {
+  id                    String       @id @default(uuid()) @db.Uuid
+  invoiceNumber         String       @unique
+  organizationId        String       @db.Uuid
+  registrationId        String       @unique @db.Uuid
+  buyerName             String
+  buyerEmail            String
+  sellerName            String
+  sellerGstin           String?
+  taxableAmountInPaise  Int
+  gstAmountInPaise      Int
+  totalAmountInPaise    Int
+  issuedAt              DateTime     @default(now())
+
+  organization          Organization @relation(fields: [organizationId], references: [id])
+  registration          Registration @relation(fields: [registrationId], references: [id])
+}
+
+// ============================================================================
+// CHECK-IN & EVENT-DAY OPERATIONS (Workflow E)
+// ============================================================================
+
+model CheckinStaffAssignment {
+  id           String     @id @default(uuid()) @db.Uuid
+  conferenceId String     @db.Uuid
+  userId       String     @db.Uuid
+  counterName  String     @default("Main Registration Desk")
+  isActive     Boolean    @default(true)
+  assignedAt   DateTime   @default(now())
+
+  conference   Conference @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conferenceId, userId])
+}
+
+model CheckinRecord {
+  id              String        @id @default(uuid()) @db.Uuid
+  conferenceId    String        @db.Uuid
+  ticketId        String?       @db.Uuid
+  scannedToken    String
+  scannedByUserId String        @db.Uuid
+  counterName     String        @default("Counter 1")
+  result          CheckinResult
+  notes           String?
+  scannedAt       DateTime      @default(now())
+
+  conference      Conference    @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  ticket          Ticket?       @relation(fields: [ticketId], references: [id])
+  scannedBy       User          @relation("ScannedByStaff", fields: [scannedByUserId], references: [id])
+
+  @@index([conferenceId, scannedAt])
+  @@index([ticketId])
+}
+
+// ============================================================================
+// NOTIFICATIONS & GOVERNANCE
+// ============================================================================
+
+model NotificationLog {
+  id        String              @id @default(uuid()) @db.Uuid
+  userId    String?             @db.Uuid
+  recipient String
+  channel   NotificationChannel
+  template  String
+  subject   String?
+  body      String
+  status    NotificationStatus  @default(QUEUED)
+  metadata  Json?
+  createdAt DateTime            @default(now())
+
+  user      User?               @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  actorUserId    String?  @db.Uuid
+  organizationId String?  @db.Uuid
+  entityType     String
+  entityId       String
+  action         String
+  details        Json?
+  ipAddress      String?
+  createdAt      DateTime @default(now())
+
+  actor          User?    @relation("ActorAuditLogs", fields: [actorUserId], references: [id])
+
+  @@index([organizationId, createdAt])
+  @@index([entityType, entityId])
+}
+
+model ConsentRecord {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  purpose       String
+  policyVersion String   @default("DPDP-2026-v1")
+  acceptedAt    DateTime @default(now())
+  ipAddress     String?
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
