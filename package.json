@@ -22,7 +22,8 @@
     "typecheck": "npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=apps/api && npm run typecheck --workspace=apps/web",
     "db:generate": "npm run prisma:generate --workspace=apps/api",
     "db:migrate": "npm run prisma:migrate --workspace=apps/api",
-    "db:seed": "npm run prisma:seed --workspace=apps/api"
+    "db:seed": "npm run prisma:seed --workspace=apps/api",
+    "db:seed:demo": "npx tsx apps/api/prisma/seed-demo.ts"
   },
   "engines": {
     "node": ">=20.0.0"
