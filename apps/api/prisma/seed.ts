@@ -494,7 +494,7 @@ async function main() {
       registrationClosesAt: new Date('2027-04-05T23:59:00+05:30'),
       refundPolicyText: 'Full refund up to 48 hours before workshop start.',
       cancellationDeadlineHours: 48,
-      ticketCategories: {
+        ticketCategories: {
         create: [
           {
             name: 'Workshop Delegate',
@@ -508,7 +508,301 @@ async function main() {
     },
   });
 
-  console.log('Seed completed successfully.');
+  // Fourth conference: Neurology (Bengaluru - PUBLISHED)
+  const existingNeuro = await prisma.conference.findUnique({
+    where: { slug: 'neurology-stroke-summit-bengaluru-2027' },
+  });
+  if (!existingNeuro) {
+    await prisma.conference.create({
+      data: {
+        organizationId: verifiedOrg.id,
+        title: 'National Stroke & Neurocritical Care Summit 2027',
+        slug: 'neurology-stroke-summit-bengaluru-2027',
+        shortDescription:
+          '2-day hybrid summit covering acute stroke thrombolysis, mechanical thrombectomy, and neuro-ICU protocols.',
+        description:
+          'Leading neurologists, neurointensivists, and interventionists convene in Bengaluru for live imaging case reviews, NIHSS masterclasses, and guideline debates.',
+        specialty: 'Neurology',
+        category: ConferenceCategory.NATIONAL,
+        mode: ConferenceMode.HYBRID,
+        status: ConferenceStatus.PUBLISHED,
+        approvedAt: new Date(),
+        publishedAt: new Date(),
+        city: 'Bengaluru',
+        state: 'Karnataka',
+        venueName: 'NIMHANS Convention Centre',
+        venueAddress: 'Hosur Road, Bengaluru 560029',
+        timezone: 'Asia/Kolkata',
+        startsAt: new Date('2027-05-08T09:00:00+05:30'),
+        endsAt: new Date('2027-05-09T17:30:00+05:30'),
+        registrationOpensAt: new Date('2026-12-01T00:00:00+05:30'),
+        registrationClosesAt: new Date('2027-05-06T23:59:00+05:30'),
+        refundPolicyText: '75% refund on cancellations requested at least 72 hours prior to event start.',
+        cancellationDeadlineHours: 72,
+        cmeAuthorized: true,
+        cmeAccreditationNote: '8 CME Credit Hours applied with Karnataka Medical Council.',
+        seoTitle: 'National Stroke Summit Bengaluru 2027 | MedNexa Events',
+        seoDescription: 'Register for National Stroke & Neurocritical Care Summit 2027 in Bengaluru.',
+        isFeatured: true,
+        speakers: {
+          create: [
+            {
+              fullName: 'Dr. Arvind Subramanian',
+              designation: 'Senior Consultant Neurologist',
+              institution: 'NIMHANS, Bengaluru',
+              specialty: 'Stroke & Vascular Neurology',
+              bio: 'Principal investigator for national acute stroke registry networks.',
+              displayOrder: 1,
+            },
+          ],
+        },
+        agendaItems: {
+          create: [
+            {
+              dayNumber: 1,
+              title: 'Golden Hour Thrombectomy Decision Pathways',
+              trackName: 'Acute Stroke',
+              hallName: 'Main Auditorium',
+              speakerNames: 'Dr. Arvind Subramanian',
+              startsAt: new Date('2027-05-08T10:00:00+05:30'),
+              endsAt: new Date('2027-05-08T12:00:00+05:30'),
+            },
+          ],
+        },
+        ticketCategories: {
+          create: [
+            {
+              name: 'Neurologist / Physician Delegate',
+              attendeeCategory: AttendeeCategory.DOCTOR,
+              priceInPaise: 550000,
+              earlyBirdPriceInPaise: 420000,
+              earlyBirdEndsAt: new Date('2027-03-31T23:59:59+05:30'),
+              gstRatePercent: 18,
+              seatLimit: 400,
+            },
+            {
+              name: 'Virtual Live Stream Pass',
+              attendeeCategory: AttendeeCategory.DOCTOR,
+              priceInPaise: 150000,
+              gstRatePercent: 18,
+              seatLimit: 1000,
+            },
+          ],
+        },
+        coupons: {
+          create: [
+            {
+              code: 'NEURO15',
+              discountPercent: 15,
+              maxUses: 150,
+              validFrom: new Date('2026-12-01T00:00:00+05:30'),
+              validUntil: new Date('2027-05-06T23:59:59+05:30'),
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  // Fifth conference: Orthopedics (Pune - PUBLISHED)
+  await prisma.conference.upsert({
+    where: { slug: 'orthopedic-arthroscopy-masterclass-pune-2027' },
+    update: {},
+    create: {
+      organizationId: verifiedOrg.id,
+      title: 'Arthroscopy & Sports Injury Masterclass 2027',
+      slug: 'orthopedic-arthroscopy-masterclass-pune-2027',
+      shortDescription:
+        'Cadaveric knee & shoulder arthroscopy workshop with live surgical demonstrations in Pune.',
+      description:
+        'Intensive skill-building workshop designed for orthopedic surgeons and senior residents covering ACL reconstruction, rotator cuff repair, and biologic augmentation.',
+      specialty: 'Orthopedics',
+      category: ConferenceCategory.WORKSHOP,
+      mode: ConferenceMode.PHYSICAL,
+      status: ConferenceStatus.PUBLISHED,
+      approvedAt: new Date(),
+      publishedAt: new Date(),
+      city: 'Pune',
+      state: 'Maharashtra',
+      venueName: 'JW Marriott Convention Hall',
+      venueAddress: 'Senapati Bapat Road, Pune 411016',
+      startsAt: new Date('2027-06-12T08:30:00+05:30'),
+      endsAt: new Date('2027-06-13T17:00:00+05:30'),
+      registrationOpensAt: new Date('2026-12-15T00:00:00+05:30'),
+      registrationClosesAt: new Date('2027-06-10T23:59:00+05:30'),
+      refundPolicyText: '60% refund up to 5 days prior to workshop start.',
+      cancellationDeadlineHours: 120,
+      cmeAuthorized: true,
+      cmeAccreditationNote: '6 CME Credit Hours applied with Maharashtra Medical Council.',
+      isFeatured: false,
+      ticketCategories: {
+        create: [
+          {
+            name: 'Orthopedic Surgeon (Hands-on)',
+            attendeeCategory: AttendeeCategory.DOCTOR,
+            priceInPaise: 750000,
+            gstRatePercent: 18,
+            seatLimit: 100,
+          },
+          {
+            name: 'Resident Observer',
+            attendeeCategory: AttendeeCategory.RESIDENT,
+            priceInPaise: 300000,
+            gstRatePercent: 18,
+            seatLimit: 120,
+          },
+        ],
+      },
+    },
+  });
+
+  // Sixth conference: Internal Medicine / PHYSICON (Nagpur - PUBLISHED)
+  await prisma.conference.upsert({
+    where: { slug: 'physicon-internal-medicine-congress-nagpur-2027' },
+    update: {},
+    create: {
+      organizationId: verifiedOrg.id,
+      title: 'PHYSICON Internal Medicine Annual Congress 2027',
+      slug: 'physicon-internal-medicine-congress-nagpur-2027',
+      shortDescription:
+        'Flagship regional physician congress covering diabetes, infectious diseases, sepsis care, and hypertension.',
+      description:
+        'Three days of plenary debates, clinical pearls, poster presentations, and hands-on POCUS sessions for practicing physicians and postgraduate trainees.',
+      specialty: 'Internal Medicine',
+      category: ConferenceCategory.NATIONAL,
+      mode: ConferenceMode.PHYSICAL,
+      status: ConferenceStatus.PUBLISHED,
+      approvedAt: new Date(),
+      publishedAt: new Date(),
+      city: 'Nagpur',
+      state: 'Maharashtra',
+      venueName: 'Grand Medical Convention Centre',
+      venueAddress: 'Wardha Road, Nagpur 440015',
+      startsAt: new Date('2027-07-16T09:00:00+05:30'),
+      endsAt: new Date('2027-07-18T18:00:00+05:30'),
+      registrationOpensAt: new Date('2026-12-01T00:00:00+05:30'),
+      registrationClosesAt: new Date('2027-07-14T23:59:00+05:30'),
+      refundPolicyText: '80% refund on cancellations requested 7 days before event start.',
+      cancellationDeadlineHours: 168,
+      cmeAuthorized: true,
+      cmeAccreditationNote: '10 CME Credit Hours applied with Maharashtra Medical Council.',
+      isFeatured: true,
+      ticketCategories: {
+        create: [
+          {
+            name: 'Physician Delegate',
+            attendeeCategory: AttendeeCategory.DOCTOR,
+            priceInPaise: 450000,
+            earlyBirdPriceInPaise: 350000,
+            earlyBirdEndsAt: new Date('2027-05-15T23:59:59+05:30'),
+            gstRatePercent: 18,
+            seatLimit: 600,
+          },
+          {
+            name: 'PG Trainee / Student',
+            attendeeCategory: AttendeeCategory.RESIDENT,
+            priceInPaise: 200000,
+            gstRatePercent: 18,
+            seatLimit: 300,
+          },
+        ],
+      },
+    },
+  });
+
+  // Seventh conference: Dermatology (Jaipur - PUBLISHED, VIRTUAL)
+  await prisma.conference.upsert({
+    where: { slug: 'clinical-dermatology-aesthetics-forum-jaipur-2027' },
+    update: {},
+    create: {
+      organizationId: verifiedOrg.id,
+      title: 'Clinical Dermatology & Aesthetics Forum 2027',
+      slug: 'clinical-dermatology-aesthetics-forum-jaipur-2027',
+      shortDescription:
+        'Live virtual CME exploring biologic therapies, dermatoscopy, and evidence-based aesthetic procedures.',
+      description:
+        'Designed for busy dermatologists nationwide featuring interactive Q&A panels, case quizzes, and downloadable e-proceedings.',
+      specialty: 'Dermatology',
+      category: ConferenceCategory.CME,
+      mode: ConferenceMode.VIRTUAL,
+      status: ConferenceStatus.PUBLISHED,
+      approvedAt: new Date(),
+      publishedAt: new Date(),
+      city: 'Jaipur',
+      state: 'Rajasthan',
+      venueName: 'Online (MedNexa Live Stream)',
+      venueAddress: 'Virtual Auditorium',
+      startsAt: new Date('2027-08-21T10:00:00+05:30'),
+      endsAt: new Date('2027-08-21T17:00:00+05:30'),
+      registrationOpensAt: new Date('2026-12-10T00:00:00+05:30'),
+      registrationClosesAt: new Date('2027-08-20T23:59:00+05:30'),
+      refundPolicyText: 'Full refund up to 24 hours before live stream.',
+      cancellationDeadlineHours: 24,
+      cmeAuthorized: false,
+      isFeatured: false,
+      ticketCategories: {
+        create: [
+          {
+            name: 'Virtual Delegate Pass',
+            attendeeCategory: AttendeeCategory.DOCTOR,
+            priceInPaise: 120000,
+            gstRatePercent: 18,
+            seatLimit: 1000,
+          },
+          {
+            name: 'Resident Complimentary Access',
+            attendeeCategory: AttendeeCategory.RESIDENT,
+            priceInPaise: 0,
+            gstRatePercent: 0,
+            seatLimit: 500,
+            isComplimentary: true,
+          },
+        ],
+      },
+    },
+  });
+
+  // Eighth conference: DRAFT for Organizer CRM workflow demo
+  await prisma.conference.upsert({
+    where: { slug: 'echo-cardiac-imaging-bootcamp-chennai-2027' },
+    update: {},
+    create: {
+      organizationId: verifiedOrg.id,
+      title: 'Echo & Cardiac Imaging Boot Camp 2027',
+      slug: 'echo-cardiac-imaging-bootcamp-chennai-2027',
+      shortDescription:
+        'Hands-on transthoracic & transesophageal echo interpretation course for residents and fellows.',
+      description:
+        'Draft program awaiting final speaker lineup before submission to Super Admin review.',
+      specialty: 'Cardiology',
+      category: ConferenceCategory.WORKSHOP,
+      mode: ConferenceMode.PHYSICAL,
+      status: ConferenceStatus.DRAFT,
+      city: 'Chennai',
+      state: 'Tamil Nadu',
+      venueName: 'Chennai Trade Centre',
+      venueAddress: 'Nandambakkam, Chennai 600089',
+      startsAt: new Date('2027-09-18T09:00:00+05:30'),
+      endsAt: new Date('2027-09-19T17:00:00+05:30'),
+      registrationOpensAt: new Date('2027-01-01T00:00:00+05:30'),
+      registrationClosesAt: new Date('2027-09-16T23:59:00+05:30'),
+      refundPolicyText: '50% refund up to 72 hours before workshop.',
+      cancellationDeadlineHours: 72,
+      ticketCategories: {
+        create: [
+          {
+            name: 'Boot Camp Delegate',
+            attendeeCategory: AttendeeCategory.DOCTOR,
+            priceInPaise: 400000,
+            gstRatePercent: 18,
+            seatLimit: 60,
+          },
+        ],
+      },
+    },
+  });
+
+  console.log('Seed completed successfully (8 conferences across Cardiology, Oncology, Pediatrics, Neurology, Orthopedics, Internal Medicine & Dermatology).');
 }
 
 main()
