@@ -1,3 +1,7 @@
+import { loadWorkspaceEnv } from './common/load-env';
+
+loadWorkspaceEnv();
+
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';

@@ -1,3 +1,7 @@
+import { loadWorkspaceEnv } from '../src/common/load-env';
+
+loadWorkspaceEnv();
+
 import {
   AttendeeCategory,
   ConferenceCategory,

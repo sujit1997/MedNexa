@@ -8,14 +8,23 @@ import { ConferencesModule } from './conferences/conferences.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OrganizationsModule } from './organizations/organizations.module';
 import { PaymentsModule } from './payments/payments.module';
-import { PrismaModule } from './prisma/prisma.module';
+import { PrismaModule, PrismaService } from './prisma/prisma.module';
 import { RegistrationsModule } from './registrations/registrations.module';
 
 @Controller('health')
 export class HealthController {
+  constructor(private readonly prisma: PrismaService) {}
+
   @Get()
-  check() {
-    return { status: 'ok', service: 'mednexa-events-api', timestamp: new Date().toISOString() };
+  async check() {
+    await this.prisma.$queryRaw`SELECT 1`;
+    return {
+      status: 'ok',
+      service: 'mednexa-events-api',
+      database: 'connected',
+      neonBranch: process.env.NEON_BRANCH || 'local',
+      timestamp: new Date().toISOString(),
+    };
   }
 }
 

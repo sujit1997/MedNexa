@@ -30,6 +30,7 @@ services:
       NODE_ENV: production
       PORT: 4000
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-mednexa_events}?schema=public
+      DATABASE_URL_UNPOOLED: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-mednexa_events}?schema=public
       JWT_SECRET: ${JWT_SECRET:-mednexa-dev-jwt-secret-change-in-production-min-32-chars}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-mednexa-dev-refresh-secret-change-in-production-min-32-chars}
       QR_SIGNING_SECRET: ${QR_SIGNING_SECRET:-mednexa-dev-qr-hmac-secret-change-in-production}
