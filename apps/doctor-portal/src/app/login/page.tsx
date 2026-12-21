@@ -18,7 +18,7 @@ export default function DoctorLoginPage() {
     try {
       const res = await apiFetch('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ identifier: email, password }),
       });
       saveSession(res.accessToken, res.user);
       router.push('/');
